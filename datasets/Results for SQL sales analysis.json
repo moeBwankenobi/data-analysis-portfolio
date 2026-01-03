@@ -1,0 +1,12 @@
+[
+    {
+        "payment_method": "card",
+        "total_revenue": 112245.58,
+        "transactions": 3547
+    },
+    {
+        "payment_method": "cash",
+        "total_revenue": 3186.0,
+        "transactions": 89
+    }
+]

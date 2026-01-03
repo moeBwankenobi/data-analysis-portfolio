@@ -1,175 +1,100 @@
 # ============================================================
-# COFFEE SHOP SALES ANALYSIS
-# Author: Brandon Moe
-# Purpose:
-#   End-to-end exploratory data analysis project for a
-#   data analyst portfolio.
-#
-#   This script:
-#   1. Loads coffee shop sales data
-#   2. Cleans and validates the dataset
-#   3. Performs exploratory analysis
-#   4. Generates and saves visualizations
-#
+# Coffee Shop Sales Analysis (Python + SQLite)
 # ============================================================
 
-
-# ==============================
-# 1. IMPORT LIBRARIES
-# ==============================
-
-import os
+import sqlite3
 import pandas as pd
 import matplotlib.pyplot as plt
+from pathlib import Path
 
+# ----------------------------
+# Paths
+# ----------------------------
+BASE_DIR = Path.home() / "Desktop" / "Portfolio"
+DB_PATH = BASE_DIR / "coffee_sales.db"
+VISUALS_DIR = BASE_DIR / "visuals"
 
-# ==============================
-# 2. PROJECT PATH SETUP
-# ==============================
+# Create visuals folder if it doesn't exist
+VISUALS_DIR.mkdir(exist_ok=True)
 
-# Get the absolute path of this script
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# ----------------------------
+# Connect to SQLite Database
+# ----------------------------
+conn = sqlite3.connect(DB_PATH)
 
-# Define paths for datasets and visuals
-DATASETS_DIR = os.path.join(BASE_DIR, "Datasets")
-VISUALS_DIR = os.path.join(BASE_DIR, "visuals")
-
-# Ensure visuals directory exists
-os.makedirs(VISUALS_DIR, exist_ok=True)
-
-print(f"Project base directory: {BASE_DIR}")
-print(f"Visuals will be saved to: {VISUALS_DIR}")
-
-
-# ==============================
-# 3. LOAD DATA
-# ==============================
-
-# Path to dataset
-data_file = os.path.join(DATASETS_DIR, "index_1.csv")
-
-# Load CSV into DataFrame
-df = pd.read_csv(data_file)
-
-print("\nDataset loaded successfully.")
-print("Columns found:", df.columns.tolist())
-
-
-# ==============================
-# 4. DATA CLEANING & PREPARATION
-# ==============================
-
-# Standardize column names
-df.columns = df.columns.str.strip().str.lower()
-
-# Convert datetime column
-df["datetime"] = pd.to_datetime(df["datetime"], errors="coerce")
-
-# Ensure money column is numeric
-df["money"] = pd.to_numeric(df["money"], errors="coerce")
-
-# Drop rows with missing revenue
-df = df.dropna(subset=["money"])
-
-print("\nData cleaning complete.")
+# ----------------------------
+# Load data into pandas DataFrame
+# ----------------------------
+df = pd.read_sql_query("SELECT * FROM coffee_sales", conn)
+print("Data loaded from database:")
 print(df.head())
 
+# ----------------------------
+# 1. Total Revenue and Average Sale
+# ----------------------------
+total_revenue = df['money'].sum()
+average_sale = df['money'].mean()
 
-# ==============================
-# 5. EXPLORATORY DATA ANALYSIS
-# ==============================
+print(f"\nTotal Revenue: ${total_revenue:.2f}")
+print(f"Average Sale: ${average_sale:.2f}")
 
-# Basic metrics
-total_transactions = len(df)
-total_revenue = df["money"].sum()
-average_sale = df["money"].mean()
+# ----------------------------
+# 2. Revenue by Coffee Product
+# ----------------------------
+revenue_by_coffee = df.groupby('coffee_name')['money'].sum().sort_values(ascending=False)
+print("\nRevenue by Coffee Product:")
+print(revenue_by_coffee)
 
-print("\n--- Key Metrics ---")
-print(f"Total transactions: {total_transactions}")
-print(f"Total revenue: ${total_revenue:,.2f}")
-print(f"Average sale: ${average_sale:,.2f}")
-
-# Revenue by coffee type
-revenue_by_coffee = (
-    df.groupby("coffee_name")["money"]
-    .sum()
-    .sort_values(ascending=False)
-)
-
-# Revenue by day
-daily_revenue = (
-    df.groupby(df["datetime"].dt.date)["money"]
-    .sum()
-)
-
-
-# ==============================
-# 6. VISUALIZATIONS
-# ==============================
-
-# ---- Plot 1: Revenue by Coffee Type ----
-plt.figure(figsize=(10, 6))
-revenue_by_coffee.plot(kind="bar")
-plt.title("Revenue by Coffee Type")
+# Plot bar chart
+plt.figure(figsize=(10,6))
+revenue_by_coffee.plot(kind='bar', color='sienna')
+plt.title("Revenue by Coffee Product")
+plt.ylabel("Revenue ($)")
 plt.xlabel("Coffee Name")
-plt.ylabel("Revenue ($)")
-plt.xticks(rotation=45, ha="right")
-
-coffee_plot_path = os.path.join(VISUALS_DIR, "revenue_by_coffee.png")
-plt.savefig(coffee_plot_path, bbox_inches="tight")
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.savefig(VISUALS_DIR / "revenue_by_coffee.png")
 plt.close()
 
-print("Saved: revenue_by_coffee.png")
+# ----------------------------
+# 3. Daily Revenue Trend
+# ----------------------------
+df['date_only'] = pd.to_datetime(df['datetime']).dt.date
+daily_revenue = df.groupby('date_only')['money'].sum()
 
+print("\nDaily Revenue:")
+print(daily_revenue)
 
-# ---- Plot 2: Daily Revenue Trend ----
-plt.figure(figsize=(10, 5))
-daily_revenue.plot(kind="line")
-plt.title("Daily Revenue Over Time")
+# Plot line chart
+plt.figure(figsize=(10,6))
+daily_revenue.plot(kind='line', marker='o', color='green')
+plt.title("Daily Revenue Trend")
+plt.ylabel("Revenue ($)")
 plt.xlabel("Date")
-plt.ylabel("Revenue ($)")
-
-daily_plot_path = os.path.join(VISUALS_DIR, "daily_revenue.png")
-plt.savefig(daily_plot_path, bbox_inches="tight")
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.savefig(VISUALS_DIR / "daily_revenue_trend.png")
 plt.close()
 
-print("Saved: daily_revenue.png")
+# ----------------------------
+# 4. Payment Method Analysis
+# ----------------------------
+payment_counts = df['cash_type'].value_counts()
+print("\nTransactions by Payment Method:")
+print(payment_counts)
 
-
-# ---- Plot 3: Payment Type Distribution ----
-payment_counts = df["cash_type"].value_counts()
-
-plt.figure(figsize=(6, 6))
-payment_counts.plot(kind="pie", autopct="%1.1f%%", startangle=90)
-plt.title("Payment Type Distribution")
+# Plot pie chart
+plt.figure(figsize=(6,6))
+payment_counts.plot(kind='pie', autopct='%1.1f%%', startangle=90, colors=['#ff9999','#66b3ff','#99ff99'])
+plt.title("Payment Method Distribution")
 plt.ylabel("")
-
-payment_plot_path = os.path.join(VISUALS_DIR, "payment_distribution.png")
-plt.savefig(payment_plot_path, bbox_inches="tight")
+plt.tight_layout()
+plt.savefig(VISUALS_DIR / "payment_method_distribution.png")
 plt.close()
 
-print("Saved: payment_distribution.png")
+# ----------------------------
+# Close database connection
+# ----------------------------
+conn.close()
 
-
-# ==============================
-# 7. EXPORT SUMMARY DATA
-# ==============================
-
-summary_path = os.path.join(BASE_DIR, "summary_metrics.csv")
-
-summary_df = pd.DataFrame({
-    "metric": ["total_transactions", "total_revenue", "average_sale"],
-    "value": [total_transactions, total_revenue, average_sale]
-})
-
-summary_df.to_csv(summary_path, index=False)
-
-print("Saved: summary_metrics.csv")
-
-
-# ==============================
-# 8. SCRIPT COMPLETE
-# ==============================
-
-print("\nAnalysis complete. All outputs saved successfully.")
-
+print("\n✅ Analysis complete. Visuals saved in:", VISUALS_DIR)
